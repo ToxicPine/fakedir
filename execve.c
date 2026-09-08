@@ -9,11 +9,27 @@ extern int my_posix_spawn(pid_t *pid, char const *path, const posix_spawn_file_a
 #   define dil_match "DYLD_INSERT_LIBRARIES="
 #   define dil_size strlen(dil_match) + (PATH_MAX * 10)
 char dil_full[dil_size];
+static bool dil_overflow;
 
 void add_dil_rec(char const *lname)
 {
-    strncat(dil_full, ":", 1);
-    strlcat(dil_full, resolve_symlink(lname), PATH_MAX * 10);
+    if (dil_overflow) return;
+
+    // Shared dependencies (and cycles) must only be visited once.
+    char const *resolved = resolve_symlink(lname);
+    size_t len = strlen(resolved);
+    for (char const *p = dil_full + strlen(dil_match); *p;) {
+        size_t n = strcspn(p, ":");
+        if (n == len && !strncmp(p, resolved, n))
+            return;
+        p += n;
+        if (*p) p++;
+    }
+    if (strlcat(dil_full, ":", dil_size) >= dil_size
+      || strlcat(dil_full, resolved, dil_size) >= dil_size) {
+        dil_overflow = true;
+        return;
+    }
     macho_add_dependencies(lname, add_dil_rec);
 }
 
@@ -76,6 +92,7 @@ int pspawn_patch_envp(pid_t *pid, char const *path, const posix_spawn_file_actio
     char wpath[PATH_MAX];
     strlcpy(wpath, path, PATH_MAX);
 
+    dil_overflow = false;
     memset(dil_full, 0, dil_size);
     strncpy(dil_full, dil_match, strlen(dil_match));
 
@@ -106,6 +123,11 @@ int pspawn_patch_envp(pid_t *pid, char const *path, const posix_spawn_file_actio
     // Keep ourselves in DYLD_INSERT_LIBRARIES no matter what
     strlcat(dil_full, ownpath, dil_size);
     macho_add_dependencies(path, add_dil_rec);
+
+    if (dil_overflow) {
+        errno = E2BIG;
+        return pid == PSP_EXEC ? -1 : E2BIG;
+    }
 
     DEBUG("Running with %s", dil_full);
 
