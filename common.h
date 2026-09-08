@@ -19,6 +19,7 @@
 #include <spawn.h>
 #include <dlfcn.h>
 #include <pthread.h>
+#include <stdarg.h>
 
 #include <mach-o/dyld.h>
 

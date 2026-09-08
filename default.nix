@@ -9,6 +9,8 @@ stdenv.mkDerivation {
 
   CFLAGS = if debug then "-g" else "-Ofast -DSTRIP_DEBUG";
 
+  doCheck = true;
+
   installPhase = ''
     install -Dm755 libfakedir.dylib $out/lib/libfakedir.dylib
   '';

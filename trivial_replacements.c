@@ -33,9 +33,9 @@ void macho_add_dependencies(char const *path, void (*e)(char const *));
 
 static char const *rs_at_flagged(int fd, char const *path, int flags)
 {
-    if (flags & AT_FDCWD && flags & AT_SYMLINK_NOFOLLOW)
+    if (fd == AT_FDCWD && flags & AT_SYMLINK_NOFOLLOW)
         return resolve_symlink_parent(-1, path);
-    else if (flags & AT_FDCWD)
+    else if (fd == AT_FDCWD)
         return resolve_symlink(path);
     else if (flags & AT_SYMLINK_NOFOLLOW)
         return resolve_symlink_parent(fd, path);
@@ -90,7 +90,14 @@ SUBST(void *, dlopen, (char const *path, int mode))
     my_dlopen(path, mode);
 ENDSUBST
 
-SUBST(int, openat, (int fd, char const *name, int flags, int mode))
+SUBST(int, openat, (int fd, char const *name, int flags, ...))
+    mode_t mode = 0;
+    if (flags & O_CREAT) {
+        va_list ap;
+        va_start(ap, flags);
+        mode = va_arg(ap, int);
+        va_end(ap);
+    }
     openat(fd, rs_at_flagged(fd, name, flags), flags, mode);
 ENDSUBST
 
@@ -187,7 +194,14 @@ SUBST(FILE *, freopen, (char const *path, char const *mode, FILE *orig))
     freopen(resolve_symlink(path), mode, orig);
 ENDSUBST
 
-SUBST(int, open, (char const *name, int flags, int mode))
+SUBST(int, open, (char const *name, int flags, ...))
+    mode_t mode = 0;
+    if (flags & O_CREAT) {
+        va_list ap;
+        va_start(ap, flags);
+        mode = va_arg(ap, int);
+        va_end(ap);
+    }
     my_open(name, flags, mode);
 ENDSUBST
 
@@ -224,6 +238,10 @@ ENDSUBST
 
 SUBST(int, utimes, (char const *path, struct timeval times[2]))
     utimes(resolve_symlink(path), times);
+ENDSUBST
+
+SUBST(int, utimensat, (int fd, char const *path, struct timespec times[2], int flag))
+    utimensat(fd, rs_at_flagged(fd, path, flag), times, flag);
 ENDSUBST
 
 SUBST(int, rename, (char const *from, char const *to))
