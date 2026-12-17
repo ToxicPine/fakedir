@@ -183,7 +183,7 @@ SUBST(ssize_t, readlink, (char const *path, char *buf, size_t bsz))
 ENDSUBST
 
 SUBST(ssize_t, readlinkat, (int fd, char const *path, char *buf, size_t bsz))
-    readlinkat(fd, rs_at_flagged(fd, path, 0), buf, bsz);
+    readlinkat(fd, rs_at_flagged(fd, path, AT_SYMLINK_NOFOLLOW), buf, bsz);
 ENDSUBST
 
 SUBST(FILE *, fopen, (char const *path, char const *mode))

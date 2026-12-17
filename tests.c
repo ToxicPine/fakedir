@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -30,6 +31,9 @@ int main(int argc, char **argv)
     check_mode(openat(dir, "dir-created", O_CREAT | O_RDWR, 0620), 0620);
     check_mode(openat(dir, "dir-created", O_RDONLY), 0620);
     assert(symlinkat("dir-created", dir, "link") == 0);
+    char target[32] = {0};
+    assert(readlinkat(dir, "link", target, sizeof(target)) == sizeof("dir-created") - 1);
+    assert(strcmp(target, "dir-created") == 0);
 
     struct stat st;
     assert(symlinkat(argv[1], dir, "absolute-link") == 0);
